@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bistable Perception Lab</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #0f0f0f;
+  --bg2:     #141414;
+  --bg3:     #1a1a1a;
+  --border:  #252525;
+  --text:    #d0d0d0;
+  --muted:   #4a4a4a;
+  --accent:  #6ab4f5;
+  --accent2: #ff9f5a;
+  --green:   #4caf50;
+  --yellow:  #ffc107;
+  --red:     #f44336;
+  --font:    'Courier New', Courier, monospace;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  padding: 24px 32px;
+  min-height: 100vh;
+}
+
+/* ──────────── Modal ──────────── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.92);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000;
+}
+.modal-box {
+  background: var(--bg3);
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 38px;
+  max-width: 460px;
+  width: 92%;
+}
+.modal-box h2 {
+  color: var(--accent);
+  font-size: 1.05em;
+  letter-spacing: .14em;
+  margin-bottom: 20px;
+}
+.modal-box p {
+  color: #888;
+  font-size: .86em;
+  line-height: 1.75;
+  margin-bottom: 14px;
+}
+.modal-box ul {
+  color: #888;
+  font-size: .86em;
+  line-height: 2;
+  padding-left: 20px;
+  margin-bottom: 16px;
+}
+.modal-box strong { color: var(--accent); }
+.modal-start-btn {
+  width: 100%; margin-top: 6px;
+  background: var(--accent); color: #08080f;
+  border: none; border-radius: 4px;
+  padding: 13px; cursor: pointer;
+  font-family: var(--font); font-size: .92em;
+  font-weight: 700; letter-spacing: .08em;
+  transition: opacity .15s;
+}
+.modal-start-btn:hover { opacity: .88; }
+
+/* ──────────── Header ──────────── */
+.header { margin-bottom: 22px; }
+.header-title { font-size: 1.08em; color: var(--accent); letter-spacing: .14em; }
+.header-sub   { font-size: .7em;  color: #2e2e2e; letter-spacing: .06em; margin-top: 4px; }
+
+/* ──────────── Tabs ──────────── */
+.tabs {
+  display: flex; gap: 2px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 26px;
+}
+.tab-btn {
+  background: none; border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-family: var(--font); font-size: .83em;
+  padding: 8px 22px; cursor: pointer;
+  letter-spacing: .07em; margin-bottom: -1px;
+  transition: color .15s;
+}
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tab-btn:hover:not(.active) { color: #777; }
+
+/* ──────────── Layout ──────────── */
+.main-layout {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 28px;
+  max-width: 1240px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .main-layout { grid-template-columns: 1fr; }
+  body { padding: 16px; }
+}
+
+/* ──────────── Left: Stimulus Panel ──────────── */
+.stimulus-panel { display: flex; flex-direction: column; gap: 13px; }
+
+.stimulus-frame {
+  background: #f6f6f6;
+  border-radius: 6px;
+  width: 300px; height: 300px;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  align-self: center;
+  position: relative;
+}
+
+#neckerCanvas { display: block; flex-shrink: 0; }
+
+.dancer-scene {
+  width: 300px; height: 300px;
+  display: flex; align-items: center; justify-content: center;
+}
+.dancer-wrapper {
+  animation: spin 3s linear infinite;
+  display: flex; align-items: center; justify-content: center;
+}
+@keyframes spin {
+  from { transform: rotateY(0deg); }
+  to   { transform: rotateY(360deg); }
+}
+
+/* Stats */
+.stats-bar {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 10px 15px;
+  font-size: .82em;
+  color: var(--accent);
+  letter-spacing: .04em;
+}
+.stats-bar .val { color: #fff; }
+
+/* Buttons */
+.percept-buttons {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+.percept-btn {
+  background: var(--bg3);
+  border: 2px solid var(--border);
+  color: #666;
+  font-family: var(--font); font-size: .78em;
+  padding: 15px 10px; border-radius: 6px;
+  cursor: pointer; user-select: none;
+  transition: border-color .12s, color .12s, background .12s;
+  text-align: center; line-height: 1.55;
+}
+.percept-btn .btn-top  { font-size: .8em; color: #383838; margin-bottom: 4px; }
+.percept-btn .btn-main { color: var(--text); font-size: 1em; }
+.percept-btn:hover     { border-color: var(--accent); }
+.percept-btn:active    { transform: scale(.97); }
+.percept-btn.is-current {
+  border-color: var(--accent);
+  background: #0a1a2e;
+}
+.percept-btn.is-current .btn-main { color: var(--accent); }
+.percept-btn.is-current .btn-top  { color: #304560; }
+
+/* Records */
+.records-section { font-size: .74em; }
+.records-title   { color: #2c2c2c; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+.records-list    { max-height: 108px; overflow-y: auto; }
+.record-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 3px 0; border-bottom: 1px solid #141414;
+}
+.r-time  { color: #363636; min-width: 72px; }
+.r-state { color: #4a4a4a; flex: 1; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-dur   { color: #3a7aaa; min-width: 52px; text-align: right; }
+.records-empty { color: #252525; padding: 6px 0; }
+
+/* Export */
+.export-btn {
+  background: none;
+  border: 1px solid #222;
+  color: #333;
+  font-family: var(--font); font-size: .76em;
+  padding: 8px 16px; border-radius: 4px;
+  cursor: pointer; letter-spacing: .05em;
+  transition: border-color .18s, color .18s;
+  align-self: flex-start;
+}
+.export-btn:hover { border-color: #444; color: #666; }
+
+/* ──────────── Right: Chart Panel ──────────── */
+.chart-panel { display: flex; flex-direction: column; gap: 20px; }
+
+.chart-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 16px 18px;
+}
+.card-title {
+  font-size: .7em; color: var(--muted);
+  letter-spacing: .1em; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.hist-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  margin-bottom: 8px;
+}
+.fit-params-display {
+  font-size: .74em; color: var(--accent2);
+  text-align: right; line-height: 1.75;
+}
+#histCanvas { display: block; max-width: 100%; }
+.pending-hint {
+  font-size: .73em; color: #2a2a2a;
+  text-align: center; padding: 10px 0 2px;
+  line-height: 1.7;
+}
+
+/* Comparison */
+.comparison-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin-bottom: 12px;
+}
+.comp-item {
+  background: #101010;
+  border: 1px solid #1c1c1c;
+  border-radius: 4px; padding: 10px 13px;
+}
+.comp-label { font-size: .69em; color: #383838; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 4px; }
+.comp-value { font-size: .97em; color: var(--text); margin-bottom: 2px; }
+.comp-lit   { font-size: .7em; color: #2e2e2e; }
+.comp-badge { margin-top: 5px; min-height: 18px; }
+
+.badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: .7em; }
+.badge-normal     { background:#0b1f0b; color:var(--green);  border:1px solid #1e3d1e; }
+.badge-borderline { background:#1e1a0a; color:var(--yellow); border:1px solid #3d320a; }
+.badge-outside    { background:#1e0a0a; color:var(--red);    border:1px solid #3d1010; }
+
+.comp-footer {
+  font-size: .68em; color: #262626; line-height: 1.65;
+}
+</style>
+</head>
+<body>
+
+<!-- ───────── Welcome Modal ───────── -->
+<div class="modal-overlay" id="welcomeModal">
+  <div class="modal-box">
+    <h2>BISTABLE PERCEPTION LAB</h2>
+    <p>本工具记录你对双稳态图形的感知翻转，实时分析持续时长分布并与文献数据对比。</p>
+    <ul>
+      <li>盯着图形，保持放松的注意力</li>
+      <li>每当你感知发生 <strong>翻转</strong> 时，点击你 <strong>现在看到</strong> 的状态按钮</li>
+      <li>不要主动尝试切换——让翻转自然发生</li>
+      <li>建议至少记录 <strong>10 次</strong> 翻转以获得有意义的统计</li>
+    </ul>
+    <p style="font-size:.78em;color:#2e2e2e">数据仅保存在本地，不会上传。可随时导出 CSV。</p>
+    <button class="modal-start-btn" onclick="closeModal()">开始实验 →</button>
+  </div>
+</div>
+
+<!-- ───────── Header ───────── -->
+<div class="header">
+  <div class="header-title">BISTABLE PERCEPTION LAB</div>
+  <div class="header-sub">Real-time percept duration recording &amp; lognormal analysis</div>
+</div>
+
+<!-- ───────── Tabs ───────── -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchStimulus('necker', this)">Necker Cube</button>
+  <button class="tab-btn" onclick="switchStimulus('dancer', this)">Spinning Dancer</button>
+</div>
+
+<!-- ───────── Main Layout ───────── -->
+<div class="main-layout">
+
+  <!-- ── Left ── -->
+  <div class="stimulus-panel">
+
+    <div class="stimulus-frame" id="stimulusFrame">
+      <canvas id="neckerCanvas" width="300" height="300"></canvas>
+
+      <div class="dancer-scene" id="dancerScene" style="display:none">
+        <div class="dancer-wrapper">
+          <svg viewBox="0 0 80 225" width="108" height="243" fill="#222" xmlns="http://www.w3.org/2000/svg">
+            <!-- Head -->
+            <circle cx="40" cy="14" r="12"/>
+            <!-- Neck -->
+            <rect x="37" y="26" width="6" height="8" rx="2"/>
+            <!-- Torso -->
+            <path d="M27 34 Q23 60 25 90 L55 90 Q57 60 53 34 Z"/>
+            <!-- Left arm: raised up-left -->
+            <path d="M29 48 Q18 38 10 24" stroke="#222" stroke-width="7"
+                  stroke-linecap="round" fill="none"/>
+            <!-- Right arm: extended to side -->
+            <path d="M51 48 Q63 50 73 45" stroke="#222" stroke-width="7"
+                  stroke-linecap="round" fill="none"/>
+            <!-- Standing leg: straight down to tiptoe -->
+            <path d="M36 90 Q34 132 33 172" stroke="#222" stroke-width="9"
+                  stroke-linecap="round" fill="none"/>
+            <!-- Standing foot tiptoe -->
+            <ellipse cx="33" cy="175" rx="9" ry="4"/>
+            <!-- Raised leg: extends back-right -->
+            <path d="M44 90 Q60 94 68 84" stroke="#222" stroke-width="9"
+                  stroke-linecap="round" fill="none"/>
+            <!-- Lower raised leg -->
+            <path d="M68 84 Q75 72 72 60" stroke="#222" stroke-width="7"
+                  stroke-linecap="round" fill="none"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      已翻转 <span class="val" id="flipCount">0</span> 次
+      &nbsp;|&nbsp;
+      平均持续 <span class="val" id="avgDuration">—</span>
+    </div>
+
+    <div class="percept-buttons">
+      <button class="percept-btn" id="btn0" onclick="recordPercept(0)">
+        <div class="btn-top">感知状态 A</div>
+        <div class="btn-main" id="btnLabel0">前面朝左上</div>
+      </button>
+      <button class="percept-btn" id="btn1" onclick="recordPercept(1)">
+        <div class="btn-top">感知状态 B</div>
+        <div class="btn-main" id="btnLabel1">前面朝右下</div>
+      </button>
+    </div>
+
+    <div class="records-section">
+      <div class="records-title">Recent Records</div>
+      <div class="records-list" id="recordsList">
+        <div class="records-empty">— 尚未记录</div>
+      </div>
+    </div>
+
+    <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+
+  </div>
+
+  <!-- ── Right ── -->
+  <div class="chart-panel">
+
+    <!-- Histogram -->
+    <div class="chart-card">
+      <div class="hist-header">
+        <div class="card-title">Percept Duration Distribution</div>
+        <div class="fit-params-display" id="fitParamsDisplay" style="display:none">
+          μ = <span id="muDisplay">—</span><br>
+          σ = <span id="sigDisplay">—</span>
+        </div>
+      </div>
+      <canvas id="histCanvas" width="600" height="250"></canvas>
+      <div class="pending-hint" id="pendingHint">
+        至少需要 5 个持续时长数据点才显示 lognormal 拟合曲线<br>
+        <span style="color:#1e1e1e">继续记录中...</span>
+      </div>
+    </div>
+
+    <!-- Literature Comparison -->
+    <div class="chart-card">
+      <div class="card-title">Literature Comparison · Necker Cube Studies</div>
+      <div class="comparison-grid">
+        <div class="comp-item">
+          <div class="comp-label">Switching Rate</div>
+          <div class="comp-value" id="cmpRate">—</div>
+          <div class="comp-lit">文献: 3–5 次/min</div>
+          <div class="comp-badge" id="cmpRateBadge"></div>
+        </div>
+        <div class="comp-item">
+          <div class="comp-label">Mean Duration</div>
+          <div class="comp-value" id="cmpMeanDur">—</div>
+          <div class="comp-lit">文献: 3–5 秒</div>
+          <div class="comp-badge" id="cmpDurBadge"></div>
+        </div>
+        <div class="comp-item">
+          <div class="comp-label">Log-Normal μ</div>
+          <div class="comp-value" id="cmpMu">—</div>
+          <div class="comp-lit">文献: ~1.1 (log scale)</div>
+          <div class="comp-badge" id="cmpMuBadge"></div>
+        </div>
+        <div class="comp-item">
+          <div class="comp-label">Log-Normal σ</div>
+          <div class="comp-value" id="cmpSig">—</div>
+          <div class="comp-lit">文献: ~0.6 (log scale)</div>
+          <div class="comp-badge" id="cmpSigBadge"></div>
+        </div>
+      </div>
+      <div class="comp-footer">
+        参考文献: Borsellino et al. (1972) · Lehky (1995) · van Ee (2009)<br>
+        绿 = 正常范围 &nbsp;·&nbsp; 黄 = 边缘值 &nbsp;·&nbsp; 红 = 超出范围
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  State
+// ══════════════════════════════════════
+let currentStimulus = 'necker';
+let records        = [];   // {timestamp, state, duration}
+let lastTimestamp  = null;
+let lastState      = null;
+let startTime      = null;
+
+const LABELS = {
+  necker: ['前面朝左上', '前面朝右下'],
+  dancer: ['顺时针 ↻',  '逆时针 ↺']
+};
+
+// ══════════════════════════════════════
+//  Modal
+// ══════════════════════════════════════
+function closeModal() {
+  document.getElementById('welcomeModal').style.display = 'none';
+}
+
+// ══════════════════════════════════════
+//  Stimulus Tab Switch
+// ══════════════════════════════════════
+function switchStimulus(type, tabEl) {
+  currentStimulus = type;
+
+  document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+  tabEl.classList.add('active');
+
+  document.getElementById('neckerCanvas').style.display =
+    type === 'necker' ? 'block' : 'none';
+  document.getElementById('dancerScene').style.display =
+    type === 'dancer' ? 'flex' : 'none';
+
+  document.getElementById('btnLabel0').textContent = LABELS[type][0];
+  document.getElementById('btnLabel1').textContent = LABELS[type][1];
+
+  records = []; lastTimestamp = null; lastState = null; startTime = null;
+  document.getElementById('btn0').classList.remove('is-current');
+  document.getElementById('btn1').classList.remove('is-current');
+
+  if (type === 'necker') drawNeckerCube();
+  updateUI();
+  drawHistogram();
+  updateComparison();
+}
+
+// ══════════════════════════════════════
+//  Necker Cube — isometric line drawing
+// ══════════════════════════════════════
+function drawNeckerCube() {
+  const canvas = document.getElementById('neckerCanvas');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f6f6f6';
+  ctx.fillRect(0, 0, W, H);
+
+  // Depth vector (determines the "axonometric" look)
+  const s  = 84;          // edge length in pixels
+  const dx = 46, dy = -40; // depth direction
+
+  // Place front-face centre so the whole figure centres on (W/2, H/2)
+  const fcx = W/2 - dx/2;
+  const fcy = H/2 - dy/2;
+  const h   = s / 2;
+
+  // Front face (will appear as lower-left face in one percept)
+  const A = [fcx-h, fcy-h];
+  const B = [fcx+h, fcy-h];
+  const C = [fcx+h, fcy+h];
+  const D = [fcx-h, fcy+h];
+  // Back face
+  const E  = [A[0]+dx, A[1]+dy];
+  const F  = [B[0]+dx, B[1]+dy];
+  const G  = [C[0]+dx, C[1]+dy];
+  const H_ = [D[0]+dx, D[1]+dy];
+
+  // 12 edges — all drawn with equal weight (no hidden-line removal → ambiguity)
+  const edges = [
+    [A,B],[B,C],[C,D],[D,A],
+    [E,F],[F,G],[G,H_],[H_,E],
+    [A,E],[B,F],[C,G],[D,H_]
+  ];
+
+  ctx.strokeStyle = '#1c1c28';
+  ctx.lineWidth   = 2.2;
+  ctx.lineCap     = 'round';
+  ctx.lineJoin    = 'round';
+
+  edges.forEach(([p1, p2]) => {
+    ctx.beginPath();
+    ctx.moveTo(p1[0], p1[1]);
+    ctx.lineTo(p2[0], p2[1]);
+    ctx.stroke();
+  });
+
+  // Vertex dots for crispness
+  ctx.fillStyle = '#1c1c28';
+  [A,B,C,D,E,F,G,H_].forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 2.6, 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+
+// ══════════════════════════════════════
+//  Percept Recording
+// ══════════════════════════════════════
+function recordPercept(state) {
+  const now = Date.now();
+  if (startTime === null) startTime = now;
+
+  // Same state re-clicked: update timestamp, don't count as flip
+  if (lastState === state && lastTimestamp !== null) {
+    lastTimestamp = now;
+    return;
+  }
+
+  const duration = lastTimestamp !== null ? (now - lastTimestamp) / 1000 : null;
+  records.push({ timestamp: now, state, duration });
+  lastTimestamp = now;
+  lastState     = state;
+
+  document.getElementById('btn0').classList.toggle('is-current', state === 0);
+  document.getElementById('btn1').classList.toggle('is-current', state === 1);
+
+  updateUI();
+  drawHistogram();
+  updateComparison();
+}
+
+// ══════════════════════════════════════
+//  Data Helpers
+// ══════════════════════════════════════
+function getDurations() {
+  return records
+    .filter(r => r.duration !== null && r.duration > 0)
+    .map(r => r.duration);
+}
+
+// ══════════════════════════════════════
+//  Lognormal  (MLE, closed form)
+// ══════════════════════════════════════
+function fitLognormal(data) {
+  const logs = data.filter(x => x > 0).map(x => Math.log(x));
+  if (logs.length < 2) return { mu: 1.1, sigma: 0.6 };
+  const n   = logs.length;
+  const mu  = logs.reduce((a, b) => a + b, 0) / n;
+  const var_ = logs.reduce((s, x) => s + (x-mu)**2, 0) / n;   // MLE (biased)
+  return { mu, sigma: Math.max(Math.sqrt(var_), 0.01) };
+}
+
+// f(x) = 1/(x·σ·√(2π)) · exp(−(ln x − μ)²/(2σ²))
+function lognormalPDF(x, mu, sigma) {
+  if (x <= 0 || sigma <= 0) return 0;
+  const z = (Math.log(x) - mu) / sigma;
+  return Math.exp(-0.5*z*z) / (x * sigma * Math.sqrt(2*Math.PI));
+}
+
+// ══════════════════════════════════════
+//  Histogram  (Canvas)
+// ══════════════════════════════════════
+function drawHistogram() {
+  const canvas = document.getElementById('histCanvas');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const ML=50, MR=22, MT=18, MB=44;
+  const cW = W-ML-MR, cH = H-MT-MB;
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(0,0,W,H);
+
+  const durs     = getDurations();
+  const maxX     = 30, binSize = 0.5;
+  const numBins  = maxX / binSize; // 60
+
+  // Bin counts
+  const bins = new Array(numBins).fill(0);
+  durs.forEach(d => {
+    const bi = Math.floor(d / binSize);
+    if (bi >= 0 && bi < numBins) bins[bi]++;
+  });
+
+  // Optional fit
+  const hasFit = durs.length >= 5;
+  let fitMu, fitSigma, fitScale;
+  if (hasFit) {
+    ({ mu: fitMu, sigma: fitSigma } = fitLognormal(durs));
+    fitScale = durs.length * binSize;
+  }
+
+  // Y range — accommodate both bars and fit curve
+  let yMax = Math.max(...bins, 1);
+  if (hasFit) {
+    for (let x = 0.05; x <= maxX; x += 0.05) {
+      const y = lognormalPDF(x, fitMu, fitSigma) * fitScale;
+      if (y > yMax) yMax = y;
+    }
+    yMax = Math.ceil(yMax * 1.08);
+  }
+
+  const xPx = x => ML + (x / maxX) * cW;
+  const yPx = y => MT + cH - Math.min((y / yMax) * cH, cH);
+
+  // Grid lines
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 4; i++) {
+    const py = yPx((yMax/4)*i);
+    ctx.strokeStyle = '#222'; ctx.beginPath();
+    ctx.moveTo(ML, py); ctx.lineTo(ML+cW, py); ctx.stroke();
+  }
+  for (let x = 0; x <= maxX; x += 5) {
+    ctx.strokeStyle = '#1e1e1e'; ctx.beginPath();
+    ctx.moveTo(xPx(x), MT); ctx.lineTo(xPx(x), MT+cH); ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = '#353535'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(ML, MT); ctx.lineTo(ML, MT+cH); ctx.lineTo(ML+cW, MT+cH);
+  ctx.stroke();
+
+  // X tick labels
+  ctx.fillStyle = '#484848'; ctx.font = '11px Courier New';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = 0; x <= maxX; x += 5) {
+    ctx.fillText(x + 's', xPx(x), MT+cH+7);
+  }
+
+  // Y tick labels
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let i = 0; i <= 4; i++) {
+    const val = Math.round((yMax/4)*i);
+    ctx.fillText(val, ML-7, yPx(val));
+  }
+
+  // Axis labels
+  ctx.fillStyle = '#3a3a3a'; ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom'; ctx.font = '11px Courier New';
+  ctx.fillText('Percept Duration (s)', ML + cW/2, H-2);
+  ctx.save();
+  ctx.translate(13, MT+cH/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.textBaseline = 'top';
+  ctx.fillText('Count', 0, 0);
+  ctx.restore();
+
+  // Histogram bars
+  const bw = Math.max((cW / numBins) - 0.8, 1);
+  bins.forEach((count, i) => {
+    if (count === 0) return;
+    const x0  = xPx(i * binSize);
+    const barH = (count / yMax) * cH;
+    ctx.fillStyle   = 'rgba(106,180,245,0.4)';
+    ctx.fillRect(x0, MT+cH-barH, bw, barH);
+    ctx.strokeStyle = 'rgba(106,180,245,0.7)';
+    ctx.lineWidth   = 0.8;
+    ctx.strokeRect(x0, MT+cH-barH, bw, barH);
+  });
+
+  // Lognormal fit curve
+  if (hasFit) {
+    document.getElementById('fitParamsDisplay').style.display = 'block';
+    document.getElementById('muDisplay').textContent  = fitMu.toFixed(3);
+    document.getElementById('sigDisplay').textContent = fitSigma.toFixed(3);
+    document.getElementById('pendingHint').style.display = 'none';
+
+    ctx.strokeStyle = '#ff9f5a';
+    ctx.lineWidth   = 2;
+    ctx.lineJoin    = 'round';
+    ctx.beginPath();
+
+    let started = false;
+    for (let px = 0; px <= cW; px += 0.5) {
+      const x = (px / cW) * maxX;
+      if (x <= 0.01) continue;
+      const y      = lognormalPDF(x, fitMu, fitSigma) * fitScale;
+      const screenY = yPx(y);
+      if (!started) { ctx.moveTo(ML+px, screenY); started = true; }
+      else           ctx.lineTo(ML+px, screenY);
+    }
+    ctx.stroke();
+  } else {
+    document.getElementById('fitParamsDisplay').style.display = 'none';
+    document.getElementById('pendingHint').style.display = 'block';
+  }
+}
+
+// ══════════════════════════════════════
+//  Literature Comparison
+// ══════════════════════════════════════
+function statusClass(v, nLo, nHi, bLo, bHi) {
+  if (v >= nLo && v <= nHi) return 'normal';
+  if (v >= bLo && v <= bHi) return 'borderline';
+  return 'outside';
+}
+function badge(cls) {
+  const map = {
+    normal:     '<span class="badge badge-normal">✓ 正常范围</span>',
+    borderline: '<span class="badge badge-borderline">△ 边缘值</span>',
+    outside:    '<span class="badge badge-outside">✗ 超出范围</span>'
+  };
+  return map[cls];
+}
+
+function updateComparison() {
+  const durs      = getDurations();
+  const flipCount = durs.length;
+
+  // Switching rate
+  if (flipCount >= 2 && startTime !== null) {
+    const elMin = (Date.now() - startTime) / 60000;
+    if (elMin > 0.05) {
+      const rate = flipCount / elMin;
+      document.getElementById('cmpRate').textContent = rate.toFixed(1) + ' /min';
+      document.getElementById('cmpRateBadge').innerHTML =
+        badge(statusClass(rate, 3, 5, 2, 7));
+    }
+  }
+
+  // Mean duration
+  if (flipCount > 0) {
+    const mean = durs.reduce((a,b)=>a+b,0) / flipCount;
+    document.getElementById('cmpMeanDur').textContent = mean.toFixed(2) + ' s';
+    document.getElementById('cmpDurBadge').innerHTML  =
+      badge(statusClass(mean, 3, 5, 2, 8));
+  }
+
+  // Lognormal params
+  if (flipCount >= 5) {
+    const { mu, sigma } = fitLognormal(durs);
+    document.getElementById('cmpMu').textContent  = mu.toFixed(3);
+    document.getElementById('cmpSig').textContent = sigma.toFixed(3);
+    document.getElementById('cmpMuBadge').innerHTML  =
+      badge(statusClass(mu,    0.8, 1.4, 0.5, 1.7));
+    document.getElementById('cmpSigBadge').innerHTML =
+      badge(statusClass(sigma, 0.35, 0.85, 0.2, 1.1));
+  }
+}
+
+// ══════════════════════════════════════
+//  UI Update
+// ══════════════════════════════════════
+function updateUI() {
+  const durs      = getDurations();
+  const flipCount = durs.length;
+
+  document.getElementById('flipCount').textContent = flipCount;
+  document.getElementById('avgDuration').textContent =
+    durs.length > 0
+      ? (durs.reduce((a,b)=>a+b,0)/durs.length).toFixed(1) + 's'
+      : '—';
+
+  const listEl = document.getElementById('recordsList');
+  if (records.length === 0) {
+    listEl.innerHTML = '<div class="records-empty">— 尚未记录</div>';
+    return;
+  }
+  const recent = [...records].reverse().slice(0, 9);
+  listEl.innerHTML = recent.map(r => {
+    const lbl = LABELS[currentStimulus][r.state];
+    const t   = new Date(r.timestamp).toLocaleTimeString('zh-CN', {hour12:false});
+    const dur = r.duration !== null ? r.duration.toFixed(2)+'s' : 'start';
+    return `<div class="record-row">
+      <span class="r-time">${t}</span>
+      <span class="r-state">${lbl}</span>
+      <span class="r-dur">${dur}</span>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════
+//  CSV Export
+// ══════════════════════════════════════
+function exportCSV() {
+  if (records.length === 0) { alert('尚无数据可导出'); return; }
+  const lines = ['timestamp_ms,percept_state,duration_s'];
+  records.forEach(r => {
+    lines.push(`${r.timestamp},${LABELS[currentStimulus][r.state]},${
+      r.duration !== null ? r.duration.toFixed(4) : ''
+    }`);
+  });
+  const blob = new Blob([lines.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `bistable_${currentStimulus}_${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ══════════════════════════════════════
+//  Init
+// ══════════════════════════════════════
+window.addEventListener('load', () => {
+  drawNeckerCube();
+  drawHistogram();
+});
+</script>
+</body>
+</html>
